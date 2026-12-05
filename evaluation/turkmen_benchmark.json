@@ -1,0 +1,71 @@
+[
+  {
+    "id": "magtymguly",
+    "domain": "literature",
+    "title": "Magtymguly Pyragy — Türkmen klassyky edebiýatynyň beýik şahyry",
+    "passage": "Magtymguly Pyragy XVIII asyrda ýaşap geçen beýik türkmen şahyry we akyldarydyr. Ol 1724-nji ýylda Etrek derýasynyň boýundaky Hajygowşan obasynda dünýä inýär. Onuň kakasy Döwletmämmet Azady hem tanymal şahyr we alym bolupdyr. Magtymguly ilkinji bilimini kakasyndan alyp, soňra Halajyň Idris baba medresesinde, Buharanyň Gögeldaş we Hywanyň Şirgazy medreselerinde okapdyr. Şahyr öz goşgularynda türkmen halkynyň agzybirligini, watançylygy, ahlak arassalygyny we ynsanperwerligi wasp edipdir. Ol arap we pars sözleriniň köp ulanylýan döwründe türkmen edebi dilini halkyň gepleşik diline ýakynlaşdyrypdyr.",
+    "reference_qa": [
+      {
+        "question": "Magtymguly Pyragy haçan we nirede dünýä inipdir?",
+        "answer": "1724-nji ýylda Etrek derýasynyň boýundaky Hajygowşan obasynda",
+        "bloom": "remember"
+      },
+      {
+        "question": "Magtymguly ilkinji bilimini kimden alypdyr we haýsy medreselerde okapdyr?",
+        "answer": "Ilkinji bilimini kakasyndan alyp, Idris baba, Gögeldaş we Şirgazy medreselerinde okapdyr.",
+        "bloom": "remember"
+      },
+      {
+        "question": "Magtymguly türkmen edebi dilini ösdürmekde nähili goşant goşupdyr?",
+        "answer": "Ol türkmen edebi dilini halkyň gepleşik diline ýakynlaşdyrypdyr.",
+        "bloom": "understand"
+      }
+    ]
+  },
+  {
+    "id": "garagum",
+    "domain": "geography",
+    "title": "Garagum çöli we onuň tebigy aýratynlyklary",
+    "passage": "Garagum çöli Merkezi Aziýanyň iň uly çöllükleriniň biri bolup, Türkmenistanyň çäginiň takmynan 70 göterimini tutýar. Onuň meýdany 350 müň inedördül kilometrden gowrakdyr. Garagumda tomus aýlary örän yssy we gurak bolýar, howanyň temperaturasy kölegede 45-50 gradusa çenli ýetip bilýär. Çölüň ösümlik dünýäsi gurakçylyga uýgunlaşan sazak, gandym, çerkez we ýandak ýaly ösümliklerden ybaratdyr. Garagum derýasy çölüň günorta böleginden geçip, ekerançylyk ýerlerini suwarmakda we şäherleri agyz suwy bilen üpjün etmekde möhüm ähmiýete eýedir.",
+    "reference_qa": [
+      {
+        "question": "Garagum çöli Türkmenistanyň çäginiň näçe göterimini tutýar?",
+        "answer": "Takmynan 70 göterimini",
+        "bloom": "remember"
+      },
+      {
+        "question": "Garagum çölünde haýsy gurakçylyga çydamly ösümlikler ösýär?",
+        "answer": "Sazak, gandym, çerkez we ýandak",
+        "bloom": "remember"
+      },
+      {
+        "question": "Garagum derýasynyň esasy ähmiýeti nämeden ybarat?",
+        "answer": "Ekerançylyk ýerlerini suwarmakda we şäherleri agyz suwy bilen üpjün etmekde",
+        "bloom": "understand"
+      }
+    ]
+  },
+  {
+    "id": "ahalteke",
+    "domain": "culture",
+    "title": "Ahalteke bedewi — Türkmen halkynyň milli buýsanjy",
+    "passage": "Ahalteke bedewleri dünýäniň iň gadymy we arassa ganly at tohumlarynyň biridir. Ahalteke atlary inçe we uzyn boýny, ýalpyldawuk tüýi, ýyndamlygy hem-de çydamlylygy bilen tapawutlanýar. 1935-nji ýylda türkmen çapyksuwarlary Ahalteke bedewlerinde Aşgabatdan Moskwa çenli 4300 kilometr aralygy 84 günde geçip, bu tohumyň ajaýyp çydamlylygyny bütin dünýä subut edipdirler. Türkmenistanda her ýylyň aprel aýynyň soňky ýekşenbesinde Türkmen bedewiniň milli baýramy bellenilýär.",
+    "reference_qa": [
+      {
+        "question": "Ahalteke bedewleri haýsy daşky we fiziki aýratynlyklary bilen tapawutlanýar?",
+        "answer": "Inçe we uzyn boýny, ýalpyldawuk tüýi, ýyndamlygy hem-de çydamlylygy bilen",
+        "bloom": "remember"
+      },
+      {
+        "question": "1935-nji ýylda geçirilen atly ýörişde haýsy aralyk näçe günde geçilipdir?",
+        "answer": "Aşgabatdan Moskwa çenli 4300 kilometr aralyk 84 günde geçilipdir.",
+        "bloom": "remember"
+      },
+      {
+        "question": "Türkmen bedewiniň milli baýramy haçan bellenilýär?",
+        "answer": "Her ýylyň aprel aýynyň soňky ýekşenbesinde",
+        "bloom": "remember"
+      }
+    ]
+  }
+]

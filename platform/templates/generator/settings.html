@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}API Keys &amp; Rotation — Türkmen AI QG{% endblock %}
+
+{% block content %}
+<div class="flex-between" style="margin-bottom:18px;">
+  <div>
+    <h1 style="margin:0;">Rotatable Gemini API Keys</h1>
+    <p class="muted" style="margin:4px 0 0;">
+      Manage multiple Gemini API keys with automatic round-robin rotation and rate-limit failover.
+    </p>
+  </div>
+  <a href="/admin/generator/geminiapikey/" class="btn btn-secondary">Open in Django Admin &rarr;</a>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h2>Add Gemini API Key</h2>
+    <p class="card-subtitle">Keys are stored in SQLite and automatically rotated on every Gemini API call.</p>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="add_key">
+      <div class="form-row">
+        <div class="form-group">
+          <label for="key_name">Key Label</label>
+          <input type="text" id="key_name" name="key_name" placeholder="e.g. Primary Key / Backup Key 2">
+        </div>
+        <div class="form-group">
+          <label for="priority">Priority (lower = first)</label>
+          <input type="number" id="priority" name="priority" value="10" min="1" max="999">
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="api_key">Gemini API Key</label>
+        <input type="password" id="api_key" name="api_key" placeholder="AIza..." required>
+      </div>
+      <button type="submit" class="btn btn-primary">Add Key to Rotation Pool</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Default Model &amp; Pool Status</h2>
+    <p>
+      <strong>Active Keys in Pool:</strong>
+      <span class="badge {% if active_count > 0 %}badge-success{% else %}badge-warn{% endif %}">
+        {{ active_count }} active / {{ keys.count }} total
+      </span>
+    </p>
+    <form method="post" style="margin-top:12px;">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="save_model">
+      <div class="form-group">
+        <label for="gemini_model">Default Gemini Model</label>
+        <select id="gemini_model" name="gemini_model">
+          {% for m in available_models %}
+            <option value="{{ m }}" {% if m == current_model %}selected{% endif %}>{{ m }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn btn-secondary">Save Default Model</button>
+    </form>
+    <div class="evidence-box" style="margin-top:14px;">
+      <strong>How Rotation Works:</strong> Each request picks the least-recently-used active key.
+      If a key hits a 429 quota/rate-limit or auth error, it enters temporary cooldown and the
+      pipeline immediately fails over to the next active key.
+    </div>
+  </div>
+</div>
+
+<div class="card" style="padding:0;overflow-x:auto;">
+  <div style="padding:16px 20px;border-bottom:1px solid var(--border);" class="flex-between">
+    <h3 style="margin:0;">Configured API Key Pool</h3>
+    <span class="muted">Also editable in Django Admin &rarr; Gemini API Keys</span>
+  </div>
+  {% if keys %}
+  <table>
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Masked Key</th>
+        <th>Status</th>
+        <th>Priority</th>
+        <th>Usage</th>
+        <th>Errors</th>
+        <th>Last Used</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for k in keys %}
+      <tr>
+        <td>
+          <strong>{{ k.name }}</strong>
+          {% if k.last_error %}
+            <div class="muted" style="color:var(--danger);font-size:0.78rem;">{{ k.last_error|truncatechars:70 }}</div>
+          {% endif %}
+        </td>
+        <td><code>{{ k.masked_key }}</code></td>
+        <td>
+          {% if not k.is_active %}
+            <span class="badge badge-muted">Disabled</span>
+          {% elif k.is_in_cooldown %}
+            <span class="badge badge-warn">Cooldown</span>
+          {% else %}
+            <span class="badge badge-success">Active</span>
+          {% endif %}
+        </td>
+        <td>{{ k.priority }}</td>
+        <td>{{ k.usage_count }}</td>
+        <td>{{ k.error_count }}</td>
+        <td class="muted">{{ k.last_used_at|date:"Y-m-d H:i:s"|default:"Never" }}</td>
+        <td>
+          <div class="flex-gap">
+            <form method="post">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="toggle_key">
+              <input type="hidden" name="key_id" value="{{ k.pk }}">
+              <button type="submit" class="btn btn-secondary btn-sm">
+                {% if k.is_active %}Disable{% else %}Enable{% endif %}
+              </button>
+            </form>
+            {% if k.is_in_cooldown or k.error_count > 0 %}
+            <form method="post">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="reset_key">
+              <input type="hidden" name="key_id" value="{{ k.pk }}">
+              <button type="submit" class="btn btn-secondary btn-sm">Reset</button>
+            </form>
+            {% endif %}
+            <form method="post" onsubmit="return confirm('Delete this API key?');">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="delete_key">
+              <input type="hidden" name="key_id" value="{{ k.pk }}">
+              <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div style="padding:30px;text-align:center;" class="muted">
+    No Gemini API keys added yet. Add keys above or in <a href="/admin/generator/geminiapikey/">Django Admin</a>.
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="tk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Türkmen AI Sorag Düzüji{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="navbar-inner">
+      <a class="brand" href="{% url 'generator:home' %}">
+        <span>Türkmen QG</span>
+        <span class="brand-badge">AI ENGINE</span>
+      </a>
+      <div class="nav-links">
+        <a href="{% url 'generator:home' %}" class="{% if request.resolver_match.url_name == 'home' %}active{% endif %}">Generator</a>
+        <a href="{% url 'generator:set_list' %}" class="{% if request.resolver_match.url_name == 'set_list' or request.resolver_match.url_name == 'set_detail' %}active{% endif %}">Question Bank</a>
+        <a href="{% url 'generator:evaluation' %}" class="{% if request.resolver_match.url_name == 'evaluation' %}active{% endif %}">Evaluation Lab</a>
+        <span class="status-pill status-ok">Model Ready</span>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    {% if messages %}
+      {% for message in messages %}
+        <div class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</div>
+      {% endfor %}
+    {% endif %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    AI-Powered Question Generation from Turkmen Texts &middot; Diploma Project Platform
+  </footer>
+</body>
+</html>

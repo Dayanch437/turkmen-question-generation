@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% block title %}{{ qset.title }} — Türkmen AI QG{% endblock %}
+
+{% block content %}
+<div class="flex-between" style="margin-bottom:18px;">
+  <div>
+    <a href="{% url 'generator:set_list' %}" class="muted">&larr; Back to Question Bank</a>
+    <h1 style="margin:6px 0 4px;">{{ qset.title }}</h1>
+    <div class="flex-gap">
+      <span class="badge badge-info">{{ qset.get_strategy_display }}</span>
+      <span class="badge badge-muted">Türkmen QG Model</span>
+      <span class="badge badge-primary">Bloom: {{ qset.bloom_level }}</span>
+      <span class="badge badge-muted">{{ qset.latency_ms }} ms</span>
+    </div>
+  </div>
+  <div class="flex-gap">
+    <a href="{% url 'generator:quiz_mode' qset.pk %}" class="btn btn-primary">Take Interactive Quiz</a>
+    <a href="{% url 'generator:export_set' qset.pk 'docx' %}" class="btn btn-secondary">DOCX</a>
+    <a href="{% url 'generator:export_set' qset.pk 'csv' %}" class="btn btn-secondary">CSV</a>
+    <a href="{% url 'generator:export_set' qset.pk 'json' %}" class="btn btn-secondary">JSON</a>
+    <form method="post" action="{% url 'generator:set_delete' qset.pk %}" onsubmit="return confirm('Delete this question set?');">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+    </form>
+  </div>
+</div>
+
+<div class="grid-4" style="margin-bottom:20px;">
+  <div class="stat-card">
+    <div class="stat-label">Generated Questions</div>
+    <div class="stat-value">{{ questions.count }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Avg Quality Score</div>
+    <div class="stat-value">{{ qset.avg_quality_score }}<span style="font-size:0.9rem;color:var(--muted);">/100</span></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Evidence Grounded</div>
+    <div class="stat-value">{{ qset.grounded_percent }}%</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Source Words / Sentences</div>
+    <div class="stat-value">{{ text_stats.word_count }} / {{ text_stats.sentence_count }}</div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div>
+    <div class="flex-between" style="margin-bottom:10px;">
+      <h2 style="margin:0;">Generated Questions / Düzülen soraglar</h2>
+      <button type="button" class="btn btn-secondary btn-sm" id="toggle-answers-btn">Hide Answers</button>
+    </div>
+
+    {% for q in questions %}
+      <div class="question-card {% if not q.is_approved %}excluded{% endif %}">
+        <div class="question-header">
+          <div class="flex-gap">
+            <strong>#{{ q.order }}</strong>
+            <span class="badge badge-primary">{{ q.get_question_type_display }}</span>
+            <span class="badge badge-info">{{ q.bloom_level|title }}</span>
+            <span class="badge badge-muted">{{ q.difficulty|title }}</span>
+            {% if q.is_grounded %}
+              <span class="badge badge-success">Grounded</span>
+            {% else %}
+              <span class="badge badge-warn">Check Grounding</span>
+            {% endif %}
+          </div>
+          <div class="flex-gap">
+            <span class="muted">Quality: <strong>{{ q.quality_score }}</strong>/100</span>
+            <form method="post" action="{% url 'generator:toggle_question' q.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-secondary btn-sm">
+                {% if q.is_approved %}Approved{% else %}Excluded{% endif %}
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <p class="question-text">{{ q.question_text }}</p>
+
+        {% if q.options %}
+          <ul class="options-list">
+            {% for opt in q.options %}
+              <li class="{% if opt == q.correct_answer %}correct-opt answer-highlight{% endif %}">
+                {{ opt }}
+              </li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+
+        <div class="answer-section">
+          <div><strong>Dogry jogap / Answer:</strong> {{ q.correct_answer }}</div>
+          {% if q.explanation %}
+            <div class="muted" style="margin-top:4px;"><strong>Düşündiriş:</strong> {{ q.explanation }}</div>
+          {% endif %}
+          {% if q.source_evidence %}
+            <div class="evidence-box">
+              <strong>Çeşme delili (Source Evidence):</strong> «{{ q.source_evidence }}»
+            </div>
+          {% endif %}
+          {% if q.verification_notes %}
+            <div class="muted" style="margin-top:6px;font-size:0.82rem;">
+              <strong>Verification:</strong> Fluency {{ q.fluency_score }}/5 &middot;
+              Answerability {{ q.answerability_score }}/5 &middot; {{ q.verification_notes }}
+            </div>
+          {% endif %}
+        </div>
+
+        <details>
+          <summary>Edit Question</summary>
+          <form method="post" action="{% url 'generator:edit_question' q.pk %}" style="margin-top:10px;">
+            {% csrf_token %}
+            <div class="form-group">
+              <label>Question Text</label>
+              <input type="text" name="question_text" value="{{ q.question_text }}">
+            </div>
+            {% if q.question_type == 'mcq' or q.question_type == 'true_false' %}
+            <div class="form-group">
+              <label>Options (one per line)</label>
+              <textarea name="options_raw" style="min-height:90px;">{% for o in q.options %}{{ o }}&#10;{% endfor %}</textarea>
+            </div>
+            {% endif %}
+            <div class="form-group">
+              <label>Correct Answer</label>
+              <input type="text" name="correct_answer" value="{{ q.correct_answer }}">
+            </div>
+            <div class="form-group">
+              <label>Explanation</label>
+              <input type="text" name="explanation" value="{{ q.explanation }}">
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">Save Changes</button>
+          </form>
+        </details>
+      </div>
+    {% endfor %}
+  </div>
+
+  <div>
+    <div class="card">
+      <h3>Source Turkmen Text / Çeşme teksti</h3>
+      <p style="white-space:pre-line;font-size:0.93rem;">{{ qset.document.content }}</p>
+      <div class="muted" style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px;">
+        Avg word length: {{ text_stats.avg_word_length }} chars &middot;
+        Turkmen diacritics: {{ text_stats.turkmen_diacritic_percent }}%
+      </div>
+    </div>
+
+    {% if qset.extracted_facts %}
+    <div class="card">
+      <h3>Stage 1: Extracted Key Facts</h3>
+      <p class="card-subtitle">Facts identified before question generation.</p>
+      <ul style="padding-left:18px;margin:0;font-size:0.88rem;">
+        {% for f in qset.extracted_facts %}
+          <li style="margin-bottom:8px;">
+            <strong>{{ f.fact }}</strong>
+            {% if f.answer_span %}<div class="muted">Answer span: {{ f.answer_span }}</div>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    {% if recent_attempts %}
+    <div class="card">
+      <h3>Recent Quiz Attempts</h3>
+      {% for att in recent_attempts %}
+        <div class="flex-between" style="padding:6px 0;border-bottom:1px solid var(--border);">
+          <span>{{ att.student_name }}</span>
+          <span class="badge {% if att.percentage >= 70 %}badge-success{% else %}badge-warn{% endif %}">
+            {{ att.score }}/{{ att.total }} ({{ att.percentage }}%)
+          </span>
+        </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<script>
+  const toggleBtn = document.getElementById("toggle-answers-btn");
+  let hidden = false;
+  toggleBtn.addEventListener("click", function () {
+    hidden = !hidden;
+    document.querySelectorAll(".answer-section").forEach(el => {
+      el.style.display = hidden ? "none" : "block";
+    });
+    document.querySelectorAll(".answer-highlight").forEach(el => {
+      el.classList.toggle("correct-opt", !hidden);
+    });
+    toggleBtn.textContent = hidden ? "Show Answers" : "Hide Answers";
+  });
+</script>
+{% endblock %}

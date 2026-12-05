@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}Evaluation Lab — Türkmen AI QG{% endblock %}
+
+{% block content %}
+<div class="flex-between" style="margin-bottom:18px;">
+  <div>
+    <h1 style="margin:0;">Evaluation &amp; Benchmark Lab</h1>
+    <p class="muted" style="margin:4px 0 0;">
+      Compare prompting strategies on curated Turkmen passages using chrF, ROUGE-L, Grounding %, Quality, and Latency.
+    </p>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h2>Run Comparative Experiment</h2>
+    <form method="post" id="eval-form">
+      {% csrf_token %}
+      <div class="form-group">
+        <label for="run_name">Experiment Name</label>
+        <input type="text" id="run_name" name="run_name" value="Zero-Shot vs Few-Shot vs Multi-Stage">
+      </div>
+
+      <div class="form-group">
+        <label>Strategies to Compare</label>
+        <div class="checkbox-group">
+          {% for code, label in strategy_choices %}
+            <label class="checkbox-pill">
+              <input type="checkbox" name="strategies" value="{{ code }}" checked> {{ label }}
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Turkmen Benchmark Passages</label>
+        <div style="display:grid;gap:6px;">
+          {% for s in samples %}
+            <label class="checkbox-pill" style="justify-content:flex-start;">
+              <input type="checkbox" name="sample_ids" value="{{ s.id }}" {% if forloop.counter <= 2 %}checked{% endif %}>
+              <span><strong>{{ s.title }}</strong> ({{ s.domain }})</span>
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary" id="eval-btn" style="width:100%;">
+        Run Benchmark Experiment
+      </button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h3>Metrics Explained (For Thesis Chapter)</h3>
+    <ul style="padding-left:18px;font-size:0.9rem;">
+      <li style="margin-bottom:8px;">
+        <strong>chrF (0–100):</strong> Character n-gram F-score. Better suited than BLEU for agglutinative languages like Turkmen where suffixes vary.
+      </li>
+      <li style="margin-bottom:8px;">
+        <strong>ROUGE-L (0–100):</strong> Longest Common Subsequence overlap against human-written Turkmen reference questions.
+      </li>
+      <li style="margin-bottom:8px;">
+        <strong>Grounded %:</strong> Percentage of generated questions whose evidence quote faithfully matches the Turkmen passage.
+      </li>
+      <li style="margin-bottom:8px;">
+        <strong>Quality &amp; Fluency:</strong> Combined score from deterministic grounding and Stage 3 round-trip QA verification.
+      </li>
+    </ul>
+  </div>
+</div>
+
+{% if runs %}
+  {% for run in runs %}
+  <div class="card">
+    <div class="flex-between" style="margin-bottom:12px;">
+      <div>
+        <h3 style="margin:0;">{{ run.name }}</h3>
+        <span class="muted">Türkmen QG Engine &middot; {{ run.sample_count }} passage(s) &middot; {{ run.created_at|date:"Y-m-d H:i" }}</span>
+      </div>
+    </div>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>Strategy</th>
+            <th>chrF</th>
+            <th>ROUGE-L</th>
+            <th>Avg Quality</th>
+            <th>Avg Fluency</th>
+            <th>Grounded %</th>
+            <th>Avg Latency</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for strat, m in run.results.items %}
+          <tr>
+            <td><strong>{{ strat }}</strong></td>
+            <td>{{ m.avg_chrf }}</td>
+            <td>{{ m.avg_rouge_l }}</td>
+            <td>{{ m.avg_quality }}/100</td>
+            <td>{{ m.avg_fluency }}/5</td>
+            <td><span class="badge badge-success">{{ m.grounded_percent }}%</span></td>
+            <td>{{ m.avg_latency_ms }} ms</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endfor %}
+{% else %}
+  <div class="card" style="text-align:center;padding:32px;">
+    <p class="muted">No evaluation runs yet. Select strategies and passages above to run your first thesis benchmark.</p>
+  </div>
+{% endif %}
+
+<script>
+  document.getElementById("eval-form").addEventListener("submit", function () {
+    const btn = document.getElementById("eval-btn");
+    btn.disabled = true;
+    btn.textContent = "Running Benchmark Evaluation...";
+  });
+</script>
+{% endblock %}

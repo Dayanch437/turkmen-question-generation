@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Question Bank — Türkmen AI QG{% endblock %}
+
+{% block content %}
+<div class="flex-between" style="margin-bottom:18px;">
+  <div>
+    <h1 style="margin:0;">Question Bank / Soraglar binýady</h1>
+    <p class="muted" style="margin:4px 0 0;">All generated Turkmen question sets, quality metrics, and exports.</p>
+  </div>
+  <a href="{% url 'generator:home' %}" class="btn btn-primary">+ New Question Set</a>
+</div>
+
+<div class="card">
+  <form method="get" class="form-row" style="align-items:end;">
+    <div class="form-group" style="margin:0;">
+      <label for="q">Search title or Turkmen text</label>
+      <input type="text" id="q" name="q" value="{{ query }}" placeholder="e.g. Magtymguly, Garagum...">
+    </div>
+    <div class="flex-gap">
+      <div style="flex:1;">
+        <label for="strategy">Strategy</label>
+        <select id="strategy" name="strategy">
+          <option value="">All Strategies</option>
+          {% for code, label in strategy_choices %}
+            <option value="{{ code }}" {% if strategy_filter == code %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn btn-secondary" style="margin-top:22px;">Filter</button>
+    </div>
+  </form>
+</div>
+
+{% if question_sets %}
+<div class="card" style="padding:0;overflow-x:auto;">
+  <table>
+    <thead>
+      <tr>
+        <th>Title</th>
+        <th>Strategy</th>
+        <th>Questions</th>
+        <th>Avg Quality</th>
+        <th>Grounded</th>
+        <th>Bloom</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for qs in question_sets %}
+      <tr>
+        <td>
+          <a href="{% url 'generator:set_detail' qs.pk %}" style="font-weight:600;">{{ qs.title }}</a>
+          <div class="muted">{{ qs.document.get_domain_display }} &middot; {{ qs.created_at|date:"Y-m-d H:i" }}</div>
+        </td>
+        <td><span class="badge badge-info">{{ qs.strategy }}</span></td>
+        <td>{{ qs.questions.count }}</td>
+        <td><strong>{{ qs.avg_quality_score }}</strong>/100</td>
+        <td>
+          <span class="badge {% if qs.grounded_percent >= 80 %}badge-success{% else %}badge-warn{% endif %}">
+            {{ qs.grounded_percent }}%
+          </span>
+        </td>
+        <td class="muted">{{ qs.bloom_level|title }}</td>
+        <td>
+          <div class="flex-gap">
+            <a href="{% url 'generator:set_detail' qs.pk %}" class="btn btn-secondary btn-sm">Open</a>
+            <a href="{% url 'generator:quiz_mode' qs.pk %}" class="btn btn-primary btn-sm">Quiz</a>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="card" style="text-align:center;padding:40px;">
+  <p class="muted">No question sets yet. Generate your first Turkmen question set to see it here.</p>
+  <a href="{% url 'generator:home' %}" class="btn btn-primary">Go to Generator</a>
+</div>
+{% endif %}
+{% endblock %}

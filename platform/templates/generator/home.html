@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}Generator — Türkmen AI Question Generation{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div>
+    <h1>AI-Powered Question Generation from Turkmen Texts</h1>
+    <p>
+      Türkmen dilindäki tekstlerden awtomatiki sorag düzmek, çeşme delilini barlamak,
+      Bloom taksonomiýasy boýunça derejelendirmek we interaktiw synag geçirmek üçin ulgam.
+    </p>
+  </div>
+  <div class="flex-gap">
+    <span class="badge badge-primary" style="background:rgba(255,255,255,0.16);color:#fff;">
+      {{ total_sets }} Question Sets
+    </span>
+    <span class="badge badge-primary" style="background:rgba(255,255,255,0.16);color:#fff;">
+      {{ total_questions }} Generated Questions
+    </span>
+  </div>
+</section>
+
+<div class="grid-2">
+  <div class="card">
+    <h2>Generate Questions / Sorag Düzmek</h2>
+    <p class="card-subtitle">Paste a Turkmen passage or upload a .txt, .docx, or .pdf document.</p>
+
+    <form method="post" enctype="multipart/form-data" id="qg-form">
+      {% csrf_token %}
+      <div class="form-row">
+        <div class="form-group">
+          <label for="title">Document Title / Tekstiň ady</label>
+          <input type="text" id="title" name="title" value="{{ prefill_title }}" placeholder="e.g. Magtymguly Pyragy">
+        </div>
+        <div class="form-group">
+          <label for="domain">Domain / Ugur</label>
+          <select id="domain" name="domain">
+            <option value="general" {% if prefill_domain == 'general' %}selected{% endif %}>General / Umumy</option>
+            <option value="history" {% if prefill_domain == 'history' %}selected{% endif %}>History / Taryh</option>
+            <option value="literature" {% if prefill_domain == 'literature' %}selected{% endif %}>Literature / Edebiýat</option>
+            <option value="geography" {% if prefill_domain == 'geography' %}selected{% endif %}>Geography / Geografiýa</option>
+            <option value="science" {% if prefill_domain == 'science' %}selected{% endif %}>Science / Ylym</option>
+            <option value="culture" {% if prefill_domain == 'culture' %}selected{% endif %}>Culture / Medeniýet</option>
+            <option value="news" {% if prefill_domain == 'news' %}selected{% endif %}>News / Habarlar</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="content">Turkmen Source Text / Türkmençe tekst</label>
+        <textarea id="content" name="content" placeholder="Türkmen dilindäki teksti şu ýere goýuň...">{{ prefill_content }}</textarea>
+      </div>
+
+      <div class="form-group">
+        <label for="source_file">Or Upload Document (.txt, .docx, .pdf)</label>
+        <input type="file" id="source_file" name="source_file" accept=".txt,.docx,.pdf">
+      </div>
+
+      <div class="form-group">
+        <label>Question Types / Sorag görnüşleri</label>
+        <div class="checkbox-group">
+          <label class="checkbox-pill"><input type="checkbox" name="question_types" value="mcq" checked> Multiple Choice (MCQ)</label>
+          <label class="checkbox-pill"><input type="checkbox" name="question_types" value="open" checked> Open-Ended</label>
+          <label class="checkbox-pill"><input type="checkbox" name="question_types" value="true_false" checked> True / False</label>
+          <label class="checkbox-pill"><input type="checkbox" name="question_types" value="cloze" checked> Fill-in-the-Blank</label>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="num_questions">Number of Questions (1–15)</label>
+          <input type="number" id="num_questions" name="num_questions" value="5" min="1" max="15">
+        </div>
+        <div class="form-group">
+          <label for="strategy">Pipeline Strategy</label>
+          <select id="strategy" name="strategy">
+            <option value="multistage_verified" selected>Multi-Stage + Verification (Recommended)</option>
+            <option value="few_shot">Few-Shot Prompting</option>
+            <option value="zero_shot">Zero-Shot Prompting</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="bloom_level">Bloom's Taxonomy Level</label>
+          <select id="bloom_level" name="bloom_level">
+            <option value="mixed">Mixed Bloom Levels</option>
+            <option value="remember">Remember / Ýatda saklamak</option>
+            <option value="understand">Understand / Düşünmek</option>
+            <option value="apply">Apply / Ulanmak</option>
+            <option value="analyze">Analyze / Seljermek</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="difficulty">Difficulty / Kynçylyk</label>
+          <select id="difficulty" name="difficulty">
+            <option value="mixed">Mixed / Garyşyk</option>
+            <option value="easy">Easy / Ýeňil</option>
+            <option value="medium">Medium / Orta</option>
+            <option value="hard">Hard / Kyn</option>
+          </select>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary" id="submit-btn" style="width:100%;">
+        Generate Turkmen Questions
+      </button>
+    </form>
+  </div>
+
+  <div>
+    <div class="card">
+      <h3>Sample Turkmen Texts / Taýýar tekstler</h3>
+      <p class="card-subtitle">Click a sample passage to load it into the generator.</p>
+      {% for s in samples %}
+        <div class="sample-item">
+          <div class="flex-between">
+            <h4>{{ s.title }}</h4>
+            <span class="badge badge-muted">{{ s.domain }}</span>
+          </div>
+          <p>{{ s.content|truncatechars:125 }}</p>
+          <a href="{% url 'generator:home' %}?sample={{ s.id }}" class="btn btn-secondary btn-sm">Load Sample</a>
+        </div>
+      {% endfor %}
+    </div>
+
+    {% if recent_sets %}
+    <div class="card">
+      <div class="flex-between" style="margin-bottom:8px;">
+        <h3 style="margin:0;">Recent Question Sets</h3>
+        <a href="{% url 'generator:set_list' %}" class="muted">View all &rarr;</a>
+      </div>
+      {% for rs in recent_sets %}
+        <div style="padding:8px 0;border-bottom:1px solid var(--border);">
+          <a href="{% url 'generator:set_detail' rs.pk %}" style="font-weight:600;">{{ rs.title|truncatechars:50 }}</a>
+          <div class="muted">
+            {{ rs.get_strategy_display }} &middot; Quality {{ rs.avg_quality_score }}/100 &middot; Grounded {{ rs.grounded_percent }}%
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<script>
+  document.getElementById("qg-form").addEventListener("submit", function () {
+    const btn = document.getElementById("submit-btn");
+    btn.disabled = true;
+    btn.textContent = "Generating & Verifying Turkmen Questions...";
+  });
+</script>
+{% endblock %}

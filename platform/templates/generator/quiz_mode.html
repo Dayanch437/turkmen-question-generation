@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Quiz Mode — {{ qset.title }}{% endblock %}
+
+{% block content %}
+<div class="flex-between" style="margin-bottom:18px;">
+  <div>
+    <a href="{% url 'generator:set_detail' qset.pk %}" class="muted">&larr; Back to Question Set</a>
+    <h1 style="margin:6px 0 0;">Interactive Quiz / Interaktiw synag</h1>
+    <p class="muted" style="margin:4px 0 0;">{{ qset.title }}</p>
+  </div>
+</div>
+
+{% if result_summary %}
+<div class="card" style="border-left:4px solid var(--primary);">
+  <div class="flex-between">
+    <div>
+      <h2 style="margin:0;">Result: {{ result_summary.attempt.score }} / {{ result_summary.attempt.total }} ({{ result_summary.attempt.percentage }}%)</h2>
+      <p class="muted" style="margin:4px 0 0;">Student: {{ result_summary.attempt.student_name }}</p>
+    </div>
+    <a href="{% url 'generator:quiz_mode' qset.pk %}" class="btn btn-secondary">Try Again</a>
+  </div>
+</div>
+
+{% for item in result_summary.graded %}
+  <div class="question-card" style="border-left:4px solid {% if item.is_correct %}var(--success){% else %}var(--danger){% endif %};">
+    <div class="question-header">
+      <strong>#{{ item.question.order }} &middot; {{ item.question.get_question_type_display }}</strong>
+      {% if item.is_correct %}
+        <span class="badge badge-success">Correct ({{ item.similarity }}%)</span>
+      {% else %}
+        <span class="badge badge-danger">Incorrect ({{ item.similarity }}%)</span>
+      {% endif %}
+    </div>
+    <p class="question-text">{{ item.question.question_text }}</p>
+    <div><strong>Your Answer:</strong> {{ item.user_answer|default:"(No answer)" }}</div>
+    <div><strong>Correct Answer:</strong> {{ item.question.correct_answer }}</div>
+    {% if item.question.explanation %}
+      <div class="muted" style="margin-top:6px;"><strong>Düşündiriş:</strong> {{ item.question.explanation }}</div>
+    {% endif %}
+    {% if item.question.source_evidence %}
+      <div class="evidence-box"><strong>Çeşme delili:</strong> «{{ item.question.source_evidence }}»</div>
+    {% endif %}
+  </div>
+{% endfor %}
+
+{% else %}
+<div class="grid-2">
+  <form method="post" class="card">
+    {% csrf_token %}
+    <div class="form-group">
+      <label for="student_name">Student Name / Okuwçynyň ady</label>
+      <input type="text" id="student_name" name="student_name" placeholder="e.g. Aman Berdiýew">
+    </div>
+
+    {% for q in questions %}
+      <div class="question-card">
+        <div class="question-header">
+          <strong>#{{ forloop.counter }} &middot; {{ q.get_question_type_display }}</strong>
+          <span class="badge badge-info">{{ q.bloom_level|title }}</span>
+        </div>
+        <p class="question-text">{{ q.question_text }}</p>
+
+        {% if q.question_type == 'mcq' or q.question_type == 'true_false' %}
+          <div style="display:grid;gap:8px;">
+            {% for opt in q.options %}
+              <label class="checkbox-pill" style="justify-content:flex-start;">
+                <input type="radio" name="q_{{ q.pk }}" value="{{ opt }}">
+                <span>{{ opt }}</span>
+              </label>
+            {% endfor %}
+          </div>
+        {% else %}
+          <input type="text" name="q_{{ q.pk }}" placeholder="Jogabyňyzy türkmençe ýazyň...">
+        {% endif %}
+      </div>
+    {% empty %}
+      <p class="muted">No approved questions available for this quiz.</p>
+    {% endfor %}
+
+    {% if questions %}
+      <button type="submit" class="btn btn-primary" style="width:100%;">Submit &amp; Grade Quiz</button>
+    {% endif %}
+  </form>
+
+  <div class="card">
+    <h3>Reading Passage / Okuw teksti</h3>
+    <p style="white-space:pre-line;font-size:0.94rem;">{{ qset.document.content }}</p>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
