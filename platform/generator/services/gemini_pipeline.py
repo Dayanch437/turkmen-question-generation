@@ -111,18 +111,139 @@ Düşündiriş: "Tekstde ýagtylyk energiýasynyň fotoelektrik hadysasy arkaly 
 
 
 class TurkmenGeminiPipeline:
-    """Orchestrates Gemini API calls for Turkmen question generation."""
+    """Orchestrates Gemini API calls for Turkmen question generation with self-healing model selection."""
 
     AVAILABLE_MODELS = [
+        "gemini-3.5-flash-lite",
+        "gemini-3.5-flash",
+        "gemini-flash-lite-latest",
+        "gemini-flash-latest",
+        "gemini-3.1-flash-lite",
         "gemini-2.5-flash",
-        "gemini-2.5-pro",
-        "gemini-2.0-flash",
     ]
 
+    EXCLUDED_MODEL_KEYWORDS = (
+        "gemma",
+        "tts",
+        "image",
+        "transcribe",
+        "robotics",
+        "computer-use",
+        "embedding",
+        "nano-banana",
+        "customtools",
+        "omni",
+        "audio",
+        "veo",
+        "imagen",
+    )
+
+    _CACHED_WORKING_MODEL: Optional[str] = None
+    _DISCOVERED_MODELS_CACHE: List[str] = []
+    _DISCOVERED_AT: float = 0.0
+    _DISCOVERY_TTL_SECONDS: float = 600.0
+
     def __init__(self, model_name: Optional[str] = None):
-        self.model_name = (
-            model_name or getattr(settings, "GEMINI_MODEL", "gemini-2.5-flash") or "gemini-2.5-flash"
+        configured = (
+            model_name
+            or self._CACHED_WORKING_MODEL
+            or getattr(settings, "GEMINI_MODEL", "gemini-3.5-flash-lite")
+            or "gemini-3.5-flash-lite"
         ).strip()
+        self.model_name = configured
+
+    @classmethod
+    def _is_eligible_text_model(cls, model_name: str, supported_actions: Optional[List[str]] = None) -> bool:
+        low = model_name.strip().lower()
+        if not low.startswith("gemini-"):
+            return False
+        if any(bad in low for bad in cls.EXCLUDED_MODEL_KEYWORDS):
+            return False
+        if supported_actions and "generateContent" not in supported_actions:
+            return False
+        return True
+
+    @classmethod
+    def _is_model_unavailable_error(cls, exc: Exception) -> bool:
+        msg = str(exc).lower()
+        return any(
+            marker in msg
+            for marker in (
+                "404",
+                "not_found",
+                "no longer available",
+                "not found for api version",
+                "is not supported for generatecontent",
+                "model not found",
+            )
+        )
+
+    @classmethod
+    def _rank_models(cls, names: List[str], preferred_first: Optional[str] = None) -> List[str]:
+        preferred_order = [
+            "gemini-3.5-flash-lite",
+            "gemini-3.5-flash",
+            "gemini-flash-lite-latest",
+            "gemini-flash-latest",
+            "gemini-3.6-flash",
+            "gemini-3.7-flash",
+            "gemini-3.8-flash",
+            "gemini-3.1-flash-lite",
+            "gemini-3-flash-preview",
+            "gemini-pro-latest",
+        ]
+        seen = set()
+        ordered: List[str] = []
+
+        def add(m: str):
+            if m and m not in seen and cls._is_eligible_text_model(m):
+                seen.add(m)
+                ordered.append(m)
+
+        if preferred_first:
+            add(preferred_first)
+        if cls._CACHED_WORKING_MODEL:
+            add(cls._CACHED_WORKING_MODEL)
+        for p in preferred_order:
+            if p in names:
+                add(p)
+        # Prefer remaining flash models before pro/other models
+        for m in names:
+            if "flash" in m.lower():
+                add(m)
+        for m in names:
+            add(m)
+        return ordered
+
+    @classmethod
+    def discover_available_models(cls, api_key: str, force_refresh: bool = False) -> List[str]:
+        now = time.time()
+        if (
+            not force_refresh
+            and cls._DISCOVERED_MODELS_CACHE
+            and (now - cls._DISCOVERED_AT) < cls._DISCOVERY_TTL_SECONDS
+        ):
+            return list(cls._DISCOVERED_MODELS_CACHE)
+
+        try:
+            from google import genai
+
+            client = genai.Client(api_key=api_key)
+            discovered: List[str] = []
+            for m in client.models.list():
+                raw_name = (getattr(m, "name", "") or "").replace("models/", "").strip()
+                actions = list(getattr(m, "supported_actions", None) or [])
+                if cls._is_eligible_text_model(raw_name, actions):
+                    discovered.append(raw_name)
+            ranked = cls._rank_models(discovered)
+            if ranked:
+                cls._DISCOVERED_MODELS_CACHE = ranked
+                cls._DISCOVERED_AT = now
+                return list(ranked)
+        except Exception:
+            pass
+
+        return cls._rank_models(list(cls.AVAILABLE_MODELS))
 
     def _invoke_with_key(self, api_key: str, prompt: str, schema_cls, temperature: float):
         try:
@@ -154,6 +275,7 @@ class TurkmenGeminiPipeline:
         last_error = None
         response = None
         for key_obj in candidate_keys:
+            # 1. Try current model first
             try:
                 response = self._invoke_with_key(
                     api_key=key_obj.api_key,
@@ -161,14 +283,53 @@ class TurkmenGeminiPipeline:
                     schema_cls=schema_cls,
                     temperature=temperature,
                 )
+                self.__class__._CACHED_WORKING_MODEL = self.model_name
                 mark_key_success(key_obj)
                 break
             except GeminiPipelineError:
                 raise
             except Exception as exc:
                 last_error = exc
-                mark_key_failure(key_obj, str(exc))
-                continue
+                if not self._is_model_unavailable_error(exc):
+                    mark_key_failure(key_obj, str(exc))
+                    continue
+
+            # 2. Self-heal: discover available non-Gemma Gemini models and find a working one
+            original_model = self.model_name
+            fallback_models = [
+                m
+                for m in self.discover_available_models(key_obj.api_key, force_refresh=True)
+                if m != original_model
+            ]
+            key_failed_non_model = False
+            for candidate_model in fallback_models[:8]:
+                self.model_name = candidate_model
+                try:
+                    response = self._invoke_with_key(
+                        api_key=key_obj.api_key,
+                        prompt=prompt,
+                        schema_cls=schema_cls,
+                        temperature=temperature,
+                    )
+                    self.__class__._CACHED_WORKING_MODEL = candidate_model
+                    mark_key_success(key_obj)
+                    break
+                except GeminiPipelineError:
+                    raise
+                except Exception as exc:
+                    last_error = exc
+                    if not self._is_model_unavailable_error(exc):
+                        self.model_name = original_model
+                        mark_key_failure(key_obj, str(exc))
+                        key_failed_non_model = True
+                        break
+                    continue
+
+            if response is not None:
+                break
+            self.model_name = original_model
+            if not key_failed_non_model:
+                mark_key_failure(key_obj, str(last_error))
 
         if response is None:
             raise GeminiPipelineError(
