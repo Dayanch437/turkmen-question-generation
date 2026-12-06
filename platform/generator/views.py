@@ -16,7 +16,7 @@ from .models import (
     QuizAttempt,
     SourceDocument,
 )
-from .services.exporters import export_to_csv, export_to_docx, export_to_json
+from .services.exporters import export_to_csv, export_to_docx, export_to_json, export_to_pdf
 from .services.gemini_pipeline import GeminiPipelineError, TurkmenGeminiPipeline
 from .services.key_manager import has_active_api_keys
 from .services.metrics import best_match_scores, token_f1
@@ -361,6 +361,12 @@ def export_set(request, pk: int, fmt: str):
             content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         )
         resp["Content-Disposition"] = f'attachment; filename="{safe_name}.docx"'
+        return resp
+
+    if fmt == "pdf":
+        raw = export_to_pdf(qset)
+        resp = HttpResponse(raw, content_type="application/pdf")
+        resp["Content-Disposition"] = f'attachment; filename="{safe_name}.pdf"'
         return resp
 
     return HttpResponseBadRequest("Unsupported export format.")

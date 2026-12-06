@@ -16,6 +16,7 @@
   <div class="flex-gap">
     <a href="{% url 'generator:quiz_mode' qset.pk %}" class="btn btn-primary">Take Interactive Quiz</a>
     <a href="{% url 'generator:export_set' qset.pk 'docx' %}" class="btn btn-secondary">DOCX</a>
+    <a href="{% url 'generator:export_set' qset.pk 'pdf' %}" class="btn btn-secondary">PDF</a>
     <a href="{% url 'generator:export_set' qset.pk 'csv' %}" class="btn btn-secondary">CSV</a>
     <a href="{% url 'generator:export_set' qset.pk 'json' %}" class="btn btn-secondary">JSON</a>
     <form method="post" action="{% url 'generator:set_delete' qset.pk %}" onsubmit="return confirm('Delete this question set?');">
