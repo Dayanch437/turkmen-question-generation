@@ -1,4 +1,5 @@
 """Django settings for Turkmen AI Question Generation platform."""
+import importlib.util
 import os
 from pathlib import Path
 from dotenv import load_dotenv
@@ -28,6 +29,11 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    *(
+        ["whitenoise.middleware.WhiteNoiseMiddleware"]
+        if importlib.util.find_spec("whitenoise")
+        else []
+    ),
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -70,6 +76,15 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
+STATIC_ROOT = BASE_DIR / "staticfiles"
+CSRF_TRUSTED_ORIGINS = [
+    o.strip()
+    for o in os.getenv(
+        "DJANGO_CSRF_TRUSTED_ORIGINS",
+        "http://95.85.127.251:8095,http://owadan.com.tm:8095,http://172.16.123.105:8095",
+    ).split(",")
+    if o.strip()
+]
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Default Gemini model (API keys are managed as a rotatable pool in Django Admin -> GeminiAPIKey)
